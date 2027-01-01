@@ -1,0 +1,228 @@
+# Shared World — Caddy edge config.
+#
+# Two separate front doors to the Waitress process on 127.0.0.1:5000:
+#
+#   :443  Players, from anywhere. Only the paths the mod uses are
+#         forwarded; everything else, including the admin dashboard and
+#         /api/admin/*, is a 404 here for EVERYONE, at home too.
+#   :8090 Admin dashboard, plain HTTP, only for the Pi itself and the
+#         addresses in SHARED_WORLD_ADMIN_FROM. Open it at
+#         http://<Pi's address>:8090/. NEVER forward this port on the
+#         router.
+#
+# Why a second port rather than an address check on :443? A home device
+# that uses the public name can reach the Pi with the router's address,
+# and some routers do the same to traffic from the internet. On :443 the
+# source address therefore doesn't reliably say who is at home.
+#
+# Domain comes from the SHARED_WORLD_HOSTNAME env var so this file has
+# no host-specific secrets. Set it in /etc/default/caddy or as a systemd
+# Environment= on caddy.service. SHARED_WORLD_ADMIN_FROM goes in the same
+# place: the addresses or networks that may open the dashboard, separated by
+# spaces, such as the VPN network and one PC. Unset means only the Pi.
+{
+    # Order matters when the rate_limit module is loaded; ignore the
+    # `unknown directive: rate_limit` warning when running stock Caddy.
+    order rate_limit before basic_auth
+
+    # HTTP/3 disabled — the Java HttpClient the mod uses doesn't speak
+    # it, and we don't want it advertised in Alt-Svc headers either.
+    # `protocols h1 h2` restricts the listener to TCP-based HTTP/1.1
+    # and HTTP/2; Caddy will not bind UDP/443 and will not emit the
+    # `Alt-Svc: h3=":443"` upgrade hint.
+    servers {
+        protocols h1 h2
+    }
+}
+
+# ---- Reverse proxy to the Python sync server --------------------------
+(sync_server) {
+    reverse_proxy 127.0.0.1:5000 {
+        # The sync server streams large PUTs body-first; flush headers
+        # immediately rather than buffering the whole response.
+        flush_interval -1
+        # Streaming body upstream — don't buffer multi-hundred-MB
+        # uploads to disk before forwarding.
+        transport http {
+            read_buffer 64KB
+            write_buffer 64KB
+        }
+    }
+}
+
+# ---- Access log (JSON, useful for fail2ban later) ----------------------
+(access_log) {
+    log {
+        output file /var/log/caddy/access.log {
+            roll_size 20MiB
+            roll_keep 5
+        }
+        format json
+        # Don't log the bearer.
+        # Caddy already redacts Authorization by default in JSON output.
+    }
+}
+
+{$SHARED_WORLD_HOSTNAME} {
+    encode gzip
+
+    # Object uploads can be hundreds of MiB; lift Caddy's default cap.
+    request_body {
+        max_size 1GB
+    }
+
+    # ---- Mod distribution (public, unauthenticated) -------------------
+    # Mods up to 1.2.0 check here for updates when the game starts, and
+    # the loader's checker cannot pass Authorization headers, so /mod/*
+    # is deliberately public. Newer mods ask GitHub. The mod jar and version metadata are not
+    # secret (they ship to every player anyway). World data stays
+    # auth-gated under /api/*.
+    handle_path /mod/* {
+        # Deliberately outside /srv/shared-world — the data dir is
+        # mode 0700 for the sharedworld user; the caddy user can't
+        # traverse into it. /srv/sharedworld-mods/ is a sibling
+        # directory readable by everyone (only ever holds public
+        # jars + the update manifest).
+        root * /srv/sharedworld-mods
+        file_server {
+            precompressed gzip
+        }
+    }
+
+    # ---- HTTP-method blocklist -------------------------------
+    # Nothing here should ever see TRACE / TRACK / DEBUG. These exist only
+    # in the heads of vulnerability scanners.
+    @bad_methods method TRACE TRACK DEBUG OPTIONS PROPFIND
+    handle @bad_methods {
+        respond "" 405
+    }
+
+    # ---- Player API ---------------------------------------------------
+    # The complete list of API paths the mod calls. A new endpoint stays
+    # closed until it is added here (server/tests/test_edge_config.py
+    # fails as a reminder).
+    #
+    # This checks the address exactly as it was sent, not the `path`
+    # matcher's tidied-up version, so encoded characters, double slashes,
+    # dot segments and odd capitals simply don't match.
+    @player vars_regexp {http.request.uri} "^/api/(health|worlds(/[A-Za-z0-9_-]+/(status|commit|checkpoint|invites|lease/(acquire|renew|release)|recovery/discard))?|invites/redeem|objects/(missing|_batch|_fetch|[0-9a-f]+)|manifests(/(_changes|[0-9a-f]+))?)([?].*)?$"
+    handle @player {
+        # Everything but health must carry a bearer header. Python still
+        # validates the token; this only sheds unauthenticated probes
+        # before they cost the single-threaded Python loop anything.
+        @no_bearer {
+            not path /api/health
+            not header Authorization "Bearer *"
+        }
+        respond @no_bearer "missing bearer" 401
+        import sync_server
+    }
+
+    # ---- Everything else ----------------------------------------------
+    handle {
+        respond 404
+    }
+
+    # ---- Rate limiting (caddy-ratelimit plugin) ---------------
+    # If you are running stock Caddy without the plugin, Caddy will
+    # refuse to load this config. Either rebuild Caddy with the module
+    # (see docs/deploy.md "Building Caddy with rate limiting"), or
+    # comment out this block, the one on the admin site and the `order`
+    # line above, and rely on the path list and bearer check only.
+    # caddy-ratelimit IMPORTANT: when a request matches MULTIPLE zones,
+    # every matching zone independently increments its bucket. So each
+    # zone's `match` block MUST be tightly scoped or a small catch-all
+    # zone tips first and blocks legitimate bursts. We deliberately use
+    # only narrow zones below: nothing matches everything.
+    #
+    # Philosophy: limits exist only on the genuine brute-force surfaces
+    # (invite redemption here, login on the admin site below). API ceilings are set so high that
+    # normal play / cold download cannot hit them — they're a backstop
+    # against a runaway client loop, not throttling.
+    rate_limit {
+        # Invite redemption: 5-digit numeric codes — guessable in 100k
+        # tries without a limit. Python server has its own per-actor
+        # lockout after 5 fails / 15 min; this is the edge backstop.
+        zone invite_redeem {
+            match {
+                method POST
+                path /api/invites/redeem*
+            }
+            key {client_ip}
+            events 10
+            window 1m
+        }
+        # Sync API writes (POST/PUT/DELETE/PATCH on /api/*).
+        # Commits, manifest POSTs, object PUTs. A cold upload of a
+        # ~50 MB world can be ~1500 PUTs in 30 s — set the ceiling
+        # well above that. 3000/min = 50/sec sustained.
+        zone api_writes {
+            match {
+                method POST PUT DELETE PATCH
+                path /api/*
+            }
+            key {client_ip}
+            events 3000
+            window 1m
+        }
+        # Sync API reads (GET on /api/*).
+        # Content-addressed URLs (sha256 hashes) — unguessable without
+        # the manifest, so abuse-resistance is structural. Set the
+        # ceiling absurdly high so cold downloads, dashboard polling,
+        # and status pings all sail through. 60000/min = 1000/sec.
+        zone api_reads {
+            match {
+                method GET
+                path /api/*
+            }
+            key {client_ip}
+            events 60000
+            window 1m
+        }
+        # NOTE: no `default` zone. Anything outside the matchers above
+        # is unmetered by rate-limit — it is either a static mod
+        # download or a 404 that never reaches Python.
+    }
+
+    import access_log
+}
+
+# ---- Admin dashboard: VPN and named devices only --------------------
+# Plain HTTP because there is no certificate for a private address. The VPN
+# encrypts its own traffic; a device let in without it is not protected from
+# someone listening on the same Wi-Fi.
+http://:8090 {
+    # remote_ip is the address of the actual connection. Unlike
+    # client_ip, it never comes from an X-Forwarded-For header.
+    @allowed remote_ip 127.0.0.1 ::1 {$SHARED_WORLD_ADMIN_FROM}
+
+    rate_limit {
+        # Admin login: 5 attempts per IP per minute, then 429. Real
+        # brute-force surface — kept tight.
+        zone login_burst {
+            match {
+                path /admin/login*
+            }
+            key {client_ip}
+            events 5
+            window 1m
+        }
+    }
+
+    handle @allowed {
+        redir / /admin
+
+        @admin path /admin /admin/* /static/* /api/admin/*
+        handle @admin {
+            import sync_server
+        }
+        handle {
+            respond 404
+        }
+    }
+    handle {
+        respond 403
+    }
+
+    import access_log
+}

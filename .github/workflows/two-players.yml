@@ -1,0 +1,47 @@
+# Plays random two-player games with the real sync library and the real server,
+# for much longer than the minute that the checks give it. Each run plays
+# different games. See TwoPlayersIT. It uses as many Actions minutes as it
+# plays, so it only runs when asked. CONTRIBUTING.md says how to play off GitHub.
+name: Two players
+
+on:
+  workflow_dispatch:
+    inputs:
+      minutes:
+        description: How long to play
+        default: "30"
+      seed:
+        description: Repeat this one game instead
+
+permissions:
+  contents: read
+
+jobs:
+  play:
+    name: Play
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: server/requirements*.txt
+      - run: pip install -r server/requirements.txt
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 21
+          cache: gradle
+      - run: ./gradlew :shared-world-core:test --tests '*TwoPlayersIT' --configure-on-demand --console=plain
+        working-directory: mod
+        env:
+          TWO_PLAYERS_MINUTES: ${{ inputs.minutes }}
+          TWO_PLAYERS_SEED: ${{ inputs.seed }}
+      - name: Keep the test report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: two-players-report
+          path: mod/shared-world-core/build/reports/tests/test

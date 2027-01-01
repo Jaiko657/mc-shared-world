@@ -1,0 +1,89 @@
+{# Dashboard content fragment. The nav-shell (v1.1.11) swaps this into  #}
+{# <main id="admin-content"> when the Dashboard nav link is clicked.    #}
+{# Each block below is itself a self-refreshing fragment — those keep   #}
+{# polling regardless of how the wider page was loaded.                 #}
+<div id="dashboard-content">
+
+<h1>Dashboard</h1>
+
+{% include "_dashboard_top.html" %}
+
+{% include "_gc_progress.html" %}
+
+<h2>Worlds</h2>
+{% include "_dashboard_worlds.html" %}
+
+{% if perf_enabled %}
+<h2>Performance (last hour)</h2>
+{% if perf_routes %}
+  <table class="data">
+    <thead>
+      <tr><th>Route</th><th>Hits</th><th>p50</th><th>p95</th><th>p99</th><th>max</th></tr>
+    </thead>
+    <tbody>
+      {% for r in perf_routes %}
+      <tr>
+        <td><code class="small">{{ r.route }}</code></td>
+        <td>{{ r.count }}</td>
+        <td>{{ '%.1f' | format(r.p50) }} ms</td>
+        <td>{{ '%.1f' | format(r.p95) }} ms</td>
+        <td>{{ '%.1f' | format(r.p99) }} ms</td>
+        <td>{{ '%.1f' | format(r.max) }} ms</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p class="muted small">No requests recorded in the last hour.</p>
+{% endif %}
+{% if perf_slowest %}
+  <h3 class="muted small" style="margin-top:1em">Slowest recent requests</h3>
+  <table class="data">
+    <thead>
+      <tr><th>When</th><th>Route</th><th>Status</th><th>Duration</th><th>Spans</th></tr>
+    </thead>
+    <tbody>
+      {% for e in perf_slowest %}
+      <tr>
+        <td class="muted small">{{ e.ts | relative_time }}</td>
+        <td><code class="small">{{ e.route or e.path }}</code></td>
+        <td>{{ e.status }}</td>
+        <td><strong>{{ '%.0f' | format(e.duration_ms) }} ms</strong></td>
+        <td class="muted small">
+          {%- for s in e.spans -%}
+            {{ s.n }}={{ '%.0f' | format(s.ms) }}ms{{ ", " if not loop.last else "" }}
+          {%- endfor -%}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endif %}
+<p class="muted small">
+  Raw JSON: <a href="{{ url_for('admin_api_perf') }}"><code>/admin/api/perf</code></a>
+  · per-route: <a href="{{ url_for('admin_api_perf_aggregates') }}"><code>/admin/api/perf/aggregates</code></a>
+</p>
+{% endif %}
+
+{% if top_worlds %}
+<h2>Top worlds by storage</h2>
+<table class="data">
+  <thead>
+    <tr><th>World</th><th>Disk usage</th><th>Share of total</th></tr>
+  </thead>
+  <tbody>
+    {% for name, wid, size in top_worlds %}
+    <tr>
+      <td><a href="{{ url_for('admin_world_detail', world_id=wid) }}">{{ name }}</a></td>
+      <td>{{ (size / 1024 / 1024) | round(2) }} MiB</td>
+      <td class="muted small">
+        {% if storage.versions_bytes > 0 %}
+          {{ (size * 100 / storage.versions_bytes) | round(1) }}%
+        {% else %}—{% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+</div>

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "id": "${id}",
+  "version": "${version}",
+  "name": "${name}",
+  "description": "Take turns playing one single-player world with friends. Saves sync through a small server you run, and only one person can play at a time.",
+  "license": "${license}",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["com.sharedworld.mod.platform.FabricEntry"],
+    "client": ["com.sharedworld.mod.platform.FabricEntry\$Client"]
+  },
+  "mixins": ["${id}.mixins.json"],
+  "depends": {
+    "fabricloader": ">=${fabric_loader}",
+    "fabric-api": "*",
+    "minecraft": "${minecraft_range}",
+    "java": ">=${java}"
+  }
+}

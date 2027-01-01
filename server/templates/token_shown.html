@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% block title %}Token — Shared World Admin{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('admin_users') }}">&larr; Users</a></p>
+<h1>Token {{ action }} for {{ display }} <code class="muted small">({{ user_id }})</code></h1>
+
+<section class="danger-box">
+  <p>
+    <b>This token is shown only once.</b> Copy it now — only its sha256 is
+    stored on the server, so there is no way to recover it later. If lost,
+    rotate the token to issue a new one.
+  </p>
+  <div class="token-display">
+    <code class="mono">{{ token }}</code>
+  </div>
+  <p class="muted small">
+    Paste this value into the matching client's
+    <code>config/sharedworld-common.toml</code> under
+    <code>auth_token</code>.
+  </p>
+  <p>
+    <a class="button-small" href="{{ url_for('admin_users') }}">I've copied it — back to users</a>
+  </p>
+</section>
+{% endblock %}

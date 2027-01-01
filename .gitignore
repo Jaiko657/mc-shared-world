@@ -1,0 +1,67 @@
+# ---------- Local docs ----------
+ssh_access.md
+
+# ---------- Secrets / local-only ----------
+# WireGuard client configs contain private keys; never commit.
+vpn/
+# Cross-compiled Caddy binary lives here — too large for git and
+# regenerable via `xcaddy build` (see docs/deploy.md).
+dist/
+
+# Perf-log dumps pulled from the Pi for offline analysis. Not source.
+perf.json
+perf*.jsonl
+
+# ---------- Gradle / Java / NeoForge ----------
+mod/**/.gradle/
+mod/**/build/
+mod/**/out/
+mod/**/run/
+mod/**/runs/
+mod/**/bin/
+mod/.gradle/
+mod/build/
+mod/out/
+mod/run/
+mod/runs/
+mod/bin/
+mod/.idea/
+mod/**/*.iml
+mod/*.iml
+mod/.vscode/
+mod/.settings/
+mod/.classpath
+mod/.project
+mod/eclipse/
+
+# ---------- Python ----------
+server/.venv/
+server/venv/
+server/__pycache__/
+server/**/__pycache__/
+server/*.pyc
+scripts/**/__pycache__/
+server/.pytest_cache/
+server/.mypy_cache/
+server/.ruff_cache/
+
+# ---------- Sync server runtime data ----------
+# Local dev data and the production storage tree should never be committed.
+server/dev-data/
+server/data/
+*.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm
+sharedworld.db
+
+# ---------- OS / editors ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+
+# ---------- Claude Code ----------
+.claude/

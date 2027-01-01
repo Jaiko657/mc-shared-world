@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block title %}{{ world.display_name }} — Shared World Admin{% endblock %}
+{% block content %}
+{# Full-page render: the shell (nav, footer, toast zone) lives in     #}
+{# base.html; the body is just the content partial. Every action     #}
+{# endpoint on this page returns the same partial directly, so the   #}
+{# htmx swap and a full refresh land at byte-identical markup.       #}
+{% include "_world_detail_content.html" %}
+{% endblock %}

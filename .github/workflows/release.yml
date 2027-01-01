@@ -1,0 +1,68 @@
+name: Release
+
+# main holds only what has been released, so a push to it is a release.
+# See CONTRIBUTING.md.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency: release
+
+jobs:
+  publish:
+    name: Publish the pre-release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      # CI built and tested these on the release pull request, and uploads them
+      # only if everything passed. They count only if they were made from
+      # exactly the files now on main, and not by someone else's copy of the
+      # repository.
+      - name: Fetch the files that CI built from this exact source
+        run: |
+          name="built-$(git rev-parse 'HEAD^{tree}')"
+          run=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=$name" --jq '
+            [.artifacts[] | select((.expired | not) and
+              .workflow_run.head_repository_id == .workflow_run.repository_id)
+            ][0].workflow_run.id // empty')
+          if [ -z "$run" ]; then
+            echo "::error::CI hasn't passed on exactly these files. Run the CI workflow on main, then re-run this."
+            exit 1
+          fi
+          gh run download "$run" --name "$name" --dir files
+          ls -l files
+      - name: Publish
+        run: |
+          version=$(python3 scripts/release.py check)
+          python3 scripts/release.py notes "$version" > "$RUNNER_TEMP/notes.md"
+          tag="v$version"
+          released=$(git ls-remote --tags origin "refs/tags/$tag" | cut -f1)
+          if [ "$released" = "$GITHUB_SHA" ]; then
+            echo "$tag is already released from this commit"
+            exit 0
+          elif [ -n "$released" ]; then
+            echo "::error::$tag is already released from $released"
+            exit 1
+          fi
+          gh release create "$tag" files/* deploy/mods/updates.json --prerelease --title "Shared World $version" \
+            --notes-file "$RUNNER_TEMP/notes.md" --target "$GITHUB_SHA"
+      - name: Merge main into develop
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch develop
+          if ! git merge --no-edit "$GITHUB_SHA"; then
+            echo "::error::main doesn't merge cleanly into develop. Merge it by pull request."
+            exit 1
+          fi
+          git push origin HEAD:develop

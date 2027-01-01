@@ -1,0 +1,135 @@
+{# htmx fragment: headline strip + "right now" + card grid. #}
+{# Re-rendered on the dashboard's 15s tick. The wrapper carries the #}
+{# hx-* attrs so the swap (outerHTML) preserves them on the next tick. #}
+<div id="dashboard-top"
+     hx-get="{{ url_for('admin_partial_dashboard_top') }}"
+     hx-trigger="every 15s"
+     hx-swap="outerHTML">
+<section class="headline-strip">
+  <span class="hl-stat"><strong>{{ summary.world_count }}</strong> world{{ '' if summary.world_count == 1 else 's' }}</span>
+  <span class="hl-sep">·</span>
+  <span class="hl-stat"><strong>{{ (storage.live_bytes / 1024 / 1024) | round(1) }}</strong> MiB live</span>
+  <span class="hl-sep">·</span>
+  <span class="hl-stat"><strong>{{ '%.2f' | format(storage.dedup_ratio) }}×</strong> dedup</span>
+  <span class="hl-sep">·</span>
+  <span class="hl-stat {% if summary.leased %}hl-active{% endif %}">
+    <strong>{{ summary.leased }}</strong> leased
+  </span>
+  {% if summary.dirty %}
+  <span class="hl-sep">·</span>
+  <span class="hl-stat hl-danger"><strong>{{ summary.dirty }}</strong> dirty</span>
+  {% endif %}
+  {% if summary.pending_invites %}
+  <span class="hl-sep">·</span>
+  <span class="hl-stat hl-active">
+    <strong>{{ summary.pending_invites }}</strong>
+    pending invite{{ '' if summary.pending_invites == 1 else 's' }}
+  </span>
+  {% endif %}
+  {% if last_commit_at %}
+  <span class="hl-sep">·</span>
+  <span class="hl-stat muted">last commit {{ last_commit_at | relative_time }}</span>
+  {% endif %}
+</section>
+
+{% if live_now %}
+<section class="live-now">
+  <h2 class="live-now-heading">Right now</h2>
+  {% for w in live_now %}
+    {% set lease_left = (w.lease_expires_at or 0) - server_now %}
+    <a class="live-row" href="{{ url_for('admin_world_detail', world_id=w.world_id) }}">
+      <span class="live-pulse"></span>
+      <span class="live-name">{{ w.display_name }}</span>
+      <span class="live-version">v{{ w.current_version }}</span>
+      <span class="live-detail">
+        <strong>{{ w.lease_owner_display_name or w.lease_owner_account or '?' }}</strong>
+        playing
+        {% if w.checkpoint_at %}
+          · autosave {{ w.checkpoint_at | relative_time }}
+        {% else %}
+          · no autosave yet
+        {% endif %}
+        {% if lease_left > 0 %}
+          · lease renews in {{ lease_left }}s
+        {% else %}
+          · <span class="live-lease-warn">lease expired — DIRTY incoming</span>
+        {% endif %}
+      </span>
+    </a>
+  {% endfor %}
+</section>
+{% endif %}
+
+<section class="card-grid">
+  <div class="card">
+    <div class="card-label">Worlds</div>
+    <div class="card-value">{{ summary.world_count }}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Versions stored</div>
+    <div class="card-value">{{ summary.version_count }}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Users</div>
+    <div class="card-value">{{ summary.user_count }}</div>
+  </div>
+  <div class="card {% if summary.leased %}highlight{% endif %}">
+    <div class="card-label">Currently leased</div>
+    <div class="card-value">{{ summary.leased }}</div>
+  </div>
+  <div class="card {% if summary.dirty %}danger{% endif %}">
+    <div class="card-label">Awaiting recovery</div>
+    <div class="card-value">{{ summary.dirty }}</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Live on disk</div>
+    <div class="card-value">{{ (storage.live_bytes / 1024 / 1024) | round(2) }} MiB</div>
+    <div class="card-sub muted">{{ storage.live_objects }} object(s) reachable from a current version</div>
+  </div>
+  <div class="card">
+    <div class="card-label">Logical size</div>
+    <div class="card-value">{{ (storage.logical_bytes / 1024 / 1024) | round(2) }} MiB</div>
+    <div class="card-sub muted">sum across all versions if each were standalone</div>
+  </div>
+  <div class="card {% if storage.dedup_ratio > 1.5 %}highlight{% endif %}">
+    <div class="card-label">Dedup ratio</div>
+    <div class="card-value">{{ '%.2f' | format(storage.dedup_ratio) }}×</div>
+    <div class="card-sub muted">logical ÷ live (higher = more savings)</div>
+  </div>
+  <div class="card {% if storage.orphan_objects %}danger{% endif %}">
+    <div class="card-label">Orphans</div>
+    <div class="card-value">{{ storage.orphan_objects }}</div>
+    <div class="card-sub muted">
+      {{ (storage.orphan_bytes / 1024 / 1024) | round(2) }} MiB unreferenced
+      {% if storage.orphan_objects %}
+        <form hx-post="{{ url_for('admin_gc') }}"
+              hx-swap="none"
+              hx-confirm="Start a GC sweep now?"
+              style="display:inline; margin-left:.5em">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="btn-small">Run GC</button>
+        </form>
+      {% endif %}
+    </div>
+  </div>
+  {% if backup is not none %}
+    {% if backup.present %}
+      {% set backup_age = server_now - backup.modified_at %}
+      <div class="card {% if backup_age > 172800 %}danger{% elif backup_age > 90000 %}highlight{% endif %}">
+        <div class="card-label">Latest backup</div>
+        <div class="card-value">{{ backup.modified_at | relative_time }}</div>
+        <div class="card-sub muted">
+          {{ (backup.size_bytes / 1024 / 1024) | round(2) }} MiB
+          · <code class="small">{{ backup.path }}</code>
+        </div>
+      </div>
+    {% else %}
+      <div class="card danger">
+        <div class="card-label">Latest backup</div>
+        <div class="card-value">none yet</div>
+        <div class="card-sub muted">Backup directory exists but is empty.</div>
+      </div>
+    {% endif %}
+  {% endif %}
+</section>
+</div>

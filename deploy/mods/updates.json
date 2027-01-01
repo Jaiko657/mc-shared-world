@@ -1,0 +1,36 @@
+{
+  "_comment": "What Forge and NeoForge read to tell players about an update. Every GitHub release carries a copy, and the mod reads the one on the newest full release. 'homepage' opens when a player clicks the notification. Format: https://docs.neoforged.net/docs/misc/updatechecker/",
+  "homepage": "https://github.com/Jaiko657/mc-shared-world/releases/latest",
+  "promos": {
+    "1.21.1-recommended": "2.0.0",
+    "1.21.1-latest": "2.0.0",
+    "1.20.1-recommended": "2.0.0",
+    "1.20.1-latest": "2.0.0",
+    "1.21.11-recommended": "2.0.0",
+    "1.21.11-latest": "2.0.0",
+    "26.4.1-recommended": "2.0.0",
+    "26.4.1-latest": "2.0.0"
+  },
+  "1.21.1": {
+    "1.1.0": "Chunk-aware saving. Initial public release.",
+    "1.1.1": "Server perf wins (commit -> 100ms, batch upload 8x faster). Mod UX: world list refreshes after share, download progress detail moves to tooltip, failed downloads no longer leave half-formed dirs in saves/.",
+    "1.1.2": "Parallel chunk hashing in ManifestBuilder — ~5x faster save preparation on multi-core laptops (the per-chunk normalize+SHA-256 work now uses all cores instead of one). Pairs with the v1.1.2 server-side release that dropped the manifest_objects denormalisation (commit cycle now ~1.1s on the Pi).",
+    "1.1.3": "Batched object download endpoint (POST /api/objects/_fetch). Cold first downloads of a chunk-aware world drop from ~20 min to ~2 min on LAN by amortising per-request Flask overhead across ~500 objects per HTTP round-trip. HTTP/3 advertisement disabled in Caddy.",
+    "1.1.4": "Persistent client-side chunk hash cache (skip normalize+hash for chunks whose .mca slot timestamp matches what we recorded last build — typical save preparation drops from ~2s to ~200ms on partly-changed worlds). Checkpoint HUD overlay no longer displays continuously during the upload — it flashes briefly at start and finish only. Versions aligned: server stays at 1.1.4 with no behaviour change.",
+    "1.1.5": "Share workflow hardening. Fixes the 100k-distinct-object 413 (chunks /api/objects/missing into 50k-hash slices), the latent 1000-entry batch-upload count cap (now bounds /_batch at 900 entries alongside 4 MiB), and the stuck-marker bug where a failed initial share left sharedworld.json behind so retries refused. Adds an automatic pre-share backup zip to <gameDir>/backups/ before any share workflow runs. No server change.",
+    "1.1.13": "Fixes joining a shared world as a new player, and the Play button staying greyed out after an automatic update. Also fixes a bug where saving after downloading a friend's changes could put an older copy of their builds back, so everyone who plays should update. The mod and the server now share one version number.",
+    "1.1.14": "Sharing a large world no longer fails after three minutes, and server cleanup no longer deletes autosaves. The mod now checks a shared world's Minecraft version before opening it, so nobody upgrades it for everyone by accident.",
+    "1.2.0": "The mod now also runs on Fabric for Minecraft 1.21.1, and on Fabric and Forge for Minecraft 1.20.1. There is a new Settings button on the Shared Worlds screen.",
+    "2.0.0": "Shared worlds are now protected from being opened without the mods they need, and saving and downloading cope with bad connections. The mod also runs on Minecraft 1.21.11 and 26.4.1. Everyone who shares a world needs this version."
+  },
+  "1.20.1": {
+    "1.2.0": "The mod now also runs on Fabric for Minecraft 1.21.1, and on Fabric and Forge for Minecraft 1.20.1. There is a new Settings button on the Shared Worlds screen.",
+    "2.0.0": "Shared worlds are now protected from being opened without the mods they need, and saving and downloading cope with bad connections. The mod also runs on Minecraft 1.21.11 and 26.4.1. Everyone who shares a world needs this version."
+  },
+  "1.21.11": {
+    "2.0.0": "Shared worlds are now protected from being opened without the mods they need, and saving and downloading cope with bad connections. The mod also runs on Minecraft 1.21.11 and 26.4.1. Everyone who shares a world needs this version."
+  },
+  "26.4.1": {
+    "2.0.0": "Shared worlds are now protected from being opened without the mods they need, and saving and downloading cope with bad connections. The mod also runs on Minecraft 1.21.11 and 26.4.1. Everyone who shares a world needs this version."
+  }
+}

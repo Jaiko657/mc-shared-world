@@ -1,0 +1,47 @@
+{# htmx fragment: worlds table. Wrapper carries the hx-* attrs so #}
+{# outerHTML swaps preserve the auto-refresh on subsequent ticks. #}
+<div id="dashboard-worlds"
+     hx-get="{{ url_for('admin_partial_dashboard_worlds') }}"
+     hx-trigger="every 15s"
+     hx-swap="outerHTML">
+{% if not worlds %}
+  <p class="muted">No worlds have been created yet.</p>
+{% else %}
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Name</th>
+        <th>State</th>
+        <th>Current</th>
+        <th>Held by</th>
+        <th>Lease expires</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for w in worlds %}
+      <tr>
+        <td>{{ w.display_name }} <code class="muted small">{{ w.world_id }}</code></td>
+        <td><span class="state state-{{ w.state }}">{{ w.state }}</span></td>
+        <td>v{{ w.current_version }}</td>
+        <td>
+          {% if w.state == 'DIRTY' %}
+            <span class="muted">recovery owed by</span> {{ w.recovery_owner_display or '—' }}
+          {% elif w.lease_owner_display_name %}
+            {{ w.lease_owner_display_name }}
+          {% else %}—{% endif %}
+        </td>
+        <td>
+          {% if w.state == 'DIRTY' and w.recovery_started_at %}
+            dirty since {{ w.recovery_started_at | relative_time }}
+          {% elif w.lease_expires_at %}
+            {{ w.lease_expires_at | relative_time }}
+          {% else %}—{% endif %}
+        </td>
+        <td><a class="button-small" href="{{ url_for('admin_world_detail', world_id=w.world_id) }}">Details</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% endif %}
+</div>

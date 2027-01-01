@@ -1,0 +1,79 @@
+{# Events page content fragment. The pagination and filter-toggle links #}
+{# are htmx-driven (hx-get with hx-push-url), so flipping pages does    #}
+{# not reload the shell — just swaps this fragment in place. #}
+<div id="events-content">
+
+<h1>Audit events</h1>
+
+<p class="filters">
+  {% if show_system %}
+    <a hx-get="{{ url_for('admin_partial_events') }}"
+       hx-target="#events-content" hx-swap="outerHTML"
+       hx-push-url="{{ url_for('admin_events') }}"
+       href="{{ url_for('admin_events') }}" class="button-small">Hide system events</a>
+    <span class="muted small">Showing everything (system bookkeeping included).</span>
+  {% else %}
+    <a hx-get="{{ url_for('admin_partial_events', system='1') }}"
+       hx-target="#events-content" hx-swap="outerHTML"
+       hx-push-url="{{ url_for('admin_events', system='1') }}"
+       href="{{ url_for('admin_events', system='1') }}" class="button-small">Show system events</a>
+    <span class="muted small">Hiding pure system bookkeeping (auto-transitions, retention pruning).</span>
+  {% endif %}
+</p>
+
+{% if not events %}
+  <p class="muted">No events match this filter.</p>
+{% else %}
+<table class="data">
+  <thead>
+    <tr>
+      <th>When</th>
+      <th>World</th>
+      <th>Actor</th>
+      <th>Type</th>
+      <th>Detail</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for e in events %}
+    <tr>
+      <td>
+        {{ e.created_at | absolute_time }}<br>
+        <span class="muted small">{{ e.created_at | relative_time }}</span>
+      </td>
+      <td>
+        {% if e.world_id %}
+          <a href="{{ url_for('admin_world_detail', world_id=e.world_id) }}">
+            <code class="small">{{ e.world_id }}</code>
+          </a>
+        {% else %}
+          <span class="muted">—</span>
+        {% endif %}
+      </td>
+      <td>{{ e.actor_user_id or '—' }}</td>
+      <td><code>{{ e.event_type }}</code></td>
+      <td class="mono small">{{ e.detail_json or '' }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% endif %}
+
+<p class="pagination">
+  {% if page > 1 %}
+    <a class="button-small"
+       hx-get="{{ url_for('admin_partial_events', page=page-1, system='1' if show_system else None) }}"
+       hx-target="#events-content" hx-swap="outerHTML"
+       hx-push-url="{{ url_for('admin_events', page=page-1, system='1' if show_system else None) }}"
+       href="{{ url_for('admin_events', page=page-1, system='1' if show_system else None) }}">&larr; Newer</a>
+  {% endif %}
+  <span class="muted small">page {{ page }}</span>
+  {% if more %}
+    <a class="button-small"
+       hx-get="{{ url_for('admin_partial_events', page=page+1, system='1' if show_system else None) }}"
+       hx-target="#events-content" hx-swap="outerHTML"
+       hx-push-url="{{ url_for('admin_events', page=page+1, system='1' if show_system else None) }}"
+       href="{{ url_for('admin_events', page=page+1, system='1' if show_system else None) }}">Older &rarr;</a>
+  {% endif %}
+</p>
+</div>

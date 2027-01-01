@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Shared World — Admin{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  {# htmx for partial refreshes on the dashboard. Vendored locally so the #}
+  {# admin UI works on a Pi LAN with no outbound internet. ~14 KB gz. #}
+  <script src="{{ url_for('static', filename='htmx.min.js') }}" defer></script>
+</head>
+{# hx-headers stamps every htmx request with the CSRF token automatically, #}
+{# matching the X-CSRF-Token branch in _csrf_check(). Form-based posts keep #}
+{# using the hidden csrf_token field — both paths verify the same value. #}
+<body hx-headers='{"X-CSRF-Token": "{{ csrf_token }}"}'>
+  {# Top nav is htmx-shell since v1.1.11: every internal nav link does a #}
+  {# fragment swap into <main id="admin-content"> via hx-get + hx-target, #}
+  {# while hx-push-url keeps the address bar truthful so refresh and       #}
+  {# share-link continue to work. Plain href on each link is the no-JS    #}
+  {# fallback — same URL, full-page navigation. #}
+  <nav class="topnav">
+    <a class="brand" href="{{ url_for('admin_dashboard') }}">Shared World <span class="muted">admin</span></a>
+    <a data-nav="dashboard"
+       href="{{ url_for('admin_dashboard') }}"
+       hx-get="{{ url_for('admin_partial_dashboard') }}"
+       hx-target="#admin-content" hx-swap="innerHTML show:window:top"
+       hx-push-url="{{ url_for('admin_dashboard') }}"
+       class="{% if request.endpoint == 'admin_dashboard' %}active{% endif %}">Dashboard</a>
+    <a data-nav="users"
+       href="{{ url_for('admin_users') }}"
+       hx-get="{{ url_for('admin_partial_users') }}"
+       hx-target="#admin-content" hx-swap="innerHTML show:window:top"
+       hx-push-url="{{ url_for('admin_users') }}"
+       class="{% if request.endpoint and request.endpoint.startswith('admin_users') %}active{% endif %}">Users</a>
+    <a data-nav="events"
+       href="{{ url_for('admin_events') }}"
+       hx-get="{{ url_for('admin_partial_events') }}"
+       hx-target="#admin-content" hx-swap="innerHTML show:window:top"
+       hx-push-url="{{ url_for('admin_events') }}"
+       class="{% if request.endpoint == 'admin_events' %}active{% endif %}">Events</a>
+    <a data-nav="config"
+       href="{{ url_for('admin_config') }}"
+       hx-get="{{ url_for('admin_partial_config') }}"
+       hx-target="#admin-content" hx-swap="innerHTML show:window:top"
+       hx-push-url="{{ url_for('admin_config') }}"
+       class="{% if request.endpoint == 'admin_config' %}active{% endif %}">Config</a>
+    <span class="spacer"></span>
+    {% if g.get('admin_user') %}
+      <span class="muted">signed in as <b>{{ g.admin_user['user_id'] }}</b></span>
+      <form hx-post="{{ url_for('admin_logout') }}"
+            hx-swap="none"
+            method="post" action="{{ url_for('admin_logout') }}" class="inline">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit" class="link">sign out</button>
+      </form>
+    {% endif %}
+  </nav>
+
+  <main id="admin-content">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flashes">
+          {% for category, msg in messages %}
+            <div class="flash flash-{{ category }}">{{ msg }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  {# Toast zone — populated by HX-Trigger 'toast' events from the server. #}
+  {# Stateless replacement for Flask flash(): a toast lives on the wire of #}
+  {# the response, not in a server-side session bucket. Portable to axum #}
+  {# without changes (resp.headers().insert("HX-Trigger", json!({...}))). #}
+  <div id="toast-zone" aria-live="polite" aria-atomic="true"></div>
+
+  <footer class="page-footer">
+    <span class="muted small">Shared World server <code>v{{ server_version }}</code></span>
+  </footer>
+
+  <script>
+    // Toast renderer + nav-shell event handlers. Vanilla JS, no deps.
+    // Listens for HX-Trigger events emitted by every fragment / action
+    // response: `toast`, `setTitle`, `setActiveNav`. base.html is the
+    // single host for these — pages don't need their own JS.
+    (function () {
+      var zone = document.getElementById("toast-zone");
+      function showToast(level, msg, dur) {
+        if (!zone) return;
+        var el = document.createElement("div");
+        el.className = "toast toast-" + (level || "ok");
+        el.textContent = msg || "";
+        el.addEventListener("click", function () { el.remove(); });
+        zone.appendChild(el);
+        setTimeout(function () { el.remove(); }, dur || 4000);
+      }
+      window.showToast = showToast;
+
+      // htmx fires a CustomEvent for every HX-Trigger entry. Name of the
+      // event is the JSON key; detail is the JSON value.
+      document.body.addEventListener("toast", function (e) {
+        var d = e.detail || {};
+        showToast(d.level, d.msg, d.duration_ms);
+      });
+
+      // Nav-shell: server emits setTitle + setActiveNav alongside each
+      // fragment swap; we keep document.title and the .active class in
+      // sync with what's currently rendered into #admin-content.
+      document.body.addEventListener("setTitle", function (e) {
+        if (e.detail && e.detail.value) document.title = e.detail.value;
+      });
+      document.body.addEventListener("setActiveNav", function (e) {
+        if (!e.detail || !e.detail.value) return;
+        var which = e.detail.value;
+        document.querySelectorAll(".topnav a[data-nav]").forEach(function (a) {
+          if (a.getAttribute("data-nav") === which) a.classList.add("active");
+          else a.classList.remove("active");
+        });
+      });
+
+      // Surface server errors. Network blips show a transient toast so the
+      // admin knows the swap didn't land; they aren't silent.
+      document.body.addEventListener("htmx:responseError", function (e) {
+        var x = e.detail && e.detail.xhr;
+        if (!x) return;
+        // 401 is handled by HX-Redirect; don't double-toast.
+        if (x.status === 401) return;
+        showToast("error",
+                  "Server returned " + x.status + " — try again or refresh.",
+                  6000);
+      });
+      document.body.addEventListener("htmx:sendError", function () {
+        showToast("error", "Network error — check connection.", 6000);
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,131 @@
+{# Users page content fragment. The wrapper div is the swap target for #}
+{# every form on this page; create/rotate responses surface the fresh  #}
+{# token inline as a danger-box at the top, replacing the standalone   #}
+{# /admin/users/<id>/show-token route that v1.1.9 still had to redirect #}
+{# the admin through. #}
+<div id="users-content">
+
+{% if fresh_token %}
+  {# Show-once reveal: server hands us {user_id, display, token, action} #}
+  {# for create / rotate. Auto-dismiss isn't a thing here on purpose:    #}
+  {# the admin needs to actively copy this. Dismiss button clears it.    #}
+  <section class="danger-box fresh-token" id="fresh-token-banner">
+    <h3>Token {{ fresh_token.action }} for {{ fresh_token.display }}
+        <code class="muted small">({{ fresh_token.user_id }})</code></h3>
+    <p>
+      <b>This token is shown only once.</b> Copy it now — only its sha256
+      is stored on the server. If lost, rotate the token to issue a new one.
+    </p>
+    <div class="token-display">
+      <code class="mono">{{ fresh_token.token }}</code>
+    </div>
+    <p class="muted small">
+      Paste this value into the matching client's
+      <code>config/sharedworld-common.toml</code> under
+      <code>auth_token</code>.
+    </p>
+    <p>
+      <button type="button" class="button-small"
+              onclick="document.getElementById('fresh-token-banner').remove()">
+        I've copied it — dismiss
+      </button>
+    </p>
+  </section>
+{% endif %}
+
+<h1>Users</h1>
+
+<section class="card-form">
+  <h2>Create user</h2>
+  <form hx-post="{{ url_for('admin_users_create') }}"
+        hx-target="#users-content" hx-swap="outerHTML">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>
+      User id
+      <input type="text" name="user_id" required pattern="[A-Za-z0-9_\-\.]+"
+             placeholder="alice">
+    </label>
+    <label>
+      Display name <span class="muted small">(optional)</span>
+      <input type="text" name="display_name" placeholder="Alice">
+    </label>
+    <label class="checkbox">
+      <input type="checkbox" name="is_admin" value="1">
+      Grant admin (dashboard access)
+    </label>
+    <button type="submit">Create &amp; show token</button>
+  </form>
+  <p class="muted small">
+    The token is displayed exactly once at the top of this page — copy it then.
+    Only its sha256 is stored.
+  </p>
+</section>
+
+<h2>Registered users ({{ users | length }})</h2>
+<table class="data">
+  <thead>
+    <tr>
+      <th>User id</th>
+      <th>Display name</th>
+      <th>Admin?</th>
+      <th>Last used</th>
+      <th>Created</th>
+      <th></th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for u in users %}
+    <tr>
+      <td><code>{{ u.user_id }}</code>{% if u.user_id == g.admin_user['user_id'] %} <span class="muted small">(you)</span>{% endif %}</td>
+      <td>{{ u.display_name }}</td>
+      <td>
+        {% if u.is_admin %}
+          <span class="state state-AVAILABLE">admin</span>
+        {% else %}
+          <span class="muted">—</span>
+        {% endif %}
+      </td>
+      <td>
+        {% if u.last_used_at %}
+          {{ u.last_used_at | relative_time }}
+        {% else %}
+          <span class="muted">never</span>
+        {% endif %}
+      </td>
+      <td class="muted small">{{ u.created_at | absolute_time }}</td>
+      <td class="actions">
+        <form hx-post="{{ url_for('admin_users_rotate', user_id=u.user_id) }}"
+              hx-target="#users-content" hx-swap="outerHTML" class="inline"
+              hx-confirm="Rotate token for {{ u.user_id }}? Their old token stops working immediately.">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="button-small">Rotate token</button>
+        </form>
+        {% if u.user_id != g.admin_user['user_id'] %}
+          {% if u.is_admin %}
+            <form hx-post="{{ url_for('admin_users_toggle_admin', user_id=u.user_id) }}"
+                  hx-target="#users-content" hx-swap="outerHTML" class="inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="grant" value="0">
+              <button type="submit" class="button-small">Revoke admin</button>
+            </form>
+          {% else %}
+            <form hx-post="{{ url_for('admin_users_toggle_admin', user_id=u.user_id) }}"
+                  hx-target="#users-content" hx-swap="outerHTML" class="inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="grant" value="1">
+              <button type="submit" class="button-small">Grant admin</button>
+            </form>
+          {% endif %}
+          <form hx-post="{{ url_for('admin_users_delete', user_id=u.user_id) }}"
+                hx-target="#users-content" hx-swap="outerHTML" class="inline"
+                hx-confirm="Delete user {{ u.user_id }}? Their token stops working immediately.">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="button-small danger">Delete</button>
+          </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</div>

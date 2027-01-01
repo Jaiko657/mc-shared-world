@@ -1,0 +1,44 @@
+plugins {
+    id 'java-library'
+}
+
+java {
+    toolchain.languageVersion = JavaLanguageVersion.of(21)
+    withSourcesJar()
+}
+
+// Minecraft 1.20.1 runs on Java 17, and every target bundles this library.
+tasks.named('compileJava') {
+    options.release = 17
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // Gson is provided at runtime by Minecraft / NeoForge.
+    // Declaring it compileOnly here keeps the core library standalone-buildable
+    // without bundling a second copy into the mod jar.
+    compileOnly 'com.google.code.gson:gson:2.10.1'
+
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+    testImplementation 'com.google.code.gson:gson:2.10.1'
+    // Gradle 9 stopped putting the platform launcher on the test runtime
+    // classpath implicitly — required for the test runner to start.
+    testRuntimeOnly  'org.junit.platform:junit-platform-launcher:1.10.2'
+}
+
+test {
+    useJUnitPlatform()
+    // Gradle's default test-class scan only catches Test*/*Test/*Tests; the
+    // integration suites use the *IT suffix to make their slower nature
+    // (Python subprocess + lease timers) obvious in the source tree.
+    include '**/*Test.class'
+    include '**/*Tests.class'
+    include '**/*IT.class'
+    testLogging {
+        events 'passed', 'skipped', 'failed'
+        exceptionFormat 'short'
+    }
+}

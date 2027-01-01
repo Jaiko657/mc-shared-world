@@ -1,0 +1,25 @@
+// Root project — multi-module Shared World mod.
+//
+//   shared-world-core  — pure Java protocol/sync library, no Minecraft deps
+//   shared-world       — the mod: one source tree, built by Stonecutter once
+//                        for each Minecraft version and mod loader
+//
+// Per-module configuration lives in each subproject's build script.
+
+plugins {
+    id 'idea'
+    // Declared here so every target shares one copy of the plugin.
+    // Minecraft 26.1 and later need no remapping, and use the second variant.
+    id 'dev.architectury.loom' version '1.17.495' apply false
+    id 'dev.architectury.loom-no-remap' version '1.17.495' apply false
+}
+
+allprojects {
+    tasks.withType(JavaCompile).configureEach {
+        options.encoding = 'UTF-8'
+    }
+}
+
+tasks.named('wrapper', Wrapper).configure {
+    distributionType = Wrapper.DistributionType.BIN
+}

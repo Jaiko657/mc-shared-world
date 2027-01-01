@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in — Shared World Admin</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="login-body">
+  <div class="login-card">
+    <h1>Shared World <span class="muted">admin</span></h1>
+    <p class="muted small">
+      Sign in with your user id and bearer token. Your user must have the
+      admin flag — set it on the server with
+      <code>python sync_server.py grant-admin &lt;user_id&gt;</code>.
+    </p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flashes">
+          {% for category, msg in messages %}
+            <div class="flash flash-{{ category }}">{{ msg }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    <form method="post" action="{{ url_for('admin_login_submit') }}">
+      <label>
+        User id
+        <input type="text" name="user_id" autofocus required autocomplete="username">
+      </label>
+      <label>
+        Token
+        <input type="password" name="token" required autocomplete="current-password">
+      </label>
+      <input type="hidden" name="next" value="{{ next_url }}">
+      <button type="submit">Sign in</button>
+    </form>
+  </div>
+</body>
+</html>

@@ -1,0 +1,14 @@
+Flask>=3.0,<4
+
+# Production WSGI server. Pure Python, ARM-friendly, properly streams the
+# request body — necessary on Pi Zero so a 1 GB upload doesn't materialise
+# in RAM the way Flask's dev http.server would.
+# Run with:  python sync_server.py serve
+waitress>=3.0,<4
+
+# Rust-backed JSON parser. Drop-in for the stdlib json module on the
+# manifest path, ~3-4x faster on multi-MB bodies (chunk-aware manifests
+# get into the multi-MB range). We keep stdlib json around for places
+# that need its lenient API (CLI tooling, the _migrate backfill, etc.)
+# and use orjson only on hot paths.
+orjson>=3.10,<4

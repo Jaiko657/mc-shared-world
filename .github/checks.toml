@@ -1,0 +1,44 @@
+# What scripts/signoff.py runs, here and on GitHub. See docs/signoff.md.
+
+base = "develop"
+
+# Files that no check needs to look at.
+ignore = ["*.md", "docs/*", "*.pdf", "deploy*", ".gitignore"]
+
+# {python} below is the Python in this folder, with these installed. The sync
+# library's tests start the real server with it too.
+[python]
+venv = "server/.venv"
+requirements = "server/requirements-dev.txt"
+
+# A check without paths takes seconds, and always runs.
+[[check]]
+name = "scripts"
+run = ["{python} -m pytest scripts/tests -q"]
+
+[[check]]
+name = "server package"
+run = ["{python} scripts/mod_checks.py server-package"]
+
+[[check]]
+name = "server"
+paths = ["server/*"]
+folder = "server"
+run = ["{python} -m pytest tests -q"]
+
+# Its tests play against the real server, so they also cover changes there.
+[[check]]
+name = "sync library"
+paths = ["server/*", "mod/shared-world-core/*", "mod/gradle*", "mod/build.gradle", "mod/settings.gradle.kts"]
+run = ["{python} scripts/mod_checks.py library"]
+
+# The server must go on working with the mods that players already have.
+[[check]]
+name = "old mods"
+paths = ["server/*", "scripts/old-mods/*", "scripts/old_mods.py"]
+run = ["{python} scripts/old_mods.py"]
+
+[[check]]
+name = "mod"
+paths = ["mod/*"]
+run = ["{python} scripts/mod_checks.py jars"]

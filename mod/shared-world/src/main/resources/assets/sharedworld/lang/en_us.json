@@ -1,0 +1,13 @@
+{
+  "mod.sharedworld.name": "Shared World",
+
+  "sharedworld.config.title":                       "Shared World",
+  "sharedworld.config.server_url":                  "Sync server URL",
+  "sharedworld.config.auth_token":                  "Auth bearer token",
+  "sharedworld.config.heartbeat_interval_seconds":  "Heartbeat interval (seconds)",
+  "sharedworld.config.lease_seconds":                "Lease duration (seconds)",
+  "sharedworld.config.checkpoint_interval_seconds": "Auto-checkpoint interval (seconds, 0 = off)",
+  "sharedworld.config.show_debug_overlay":          "Show debug overlay",
+  "sharedworld.config.state_poll_interval_seconds": "World-list refresh interval (seconds)",
+  "sharedworld.config.parallel_transfers":          "Transfers at once (0 = server decides)"
+}

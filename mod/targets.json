@@ -1,0 +1,42 @@
+[
+  {
+    "minecraft": "1.20.1",
+    "loader": "fabric",
+    "module": "shared-world:1.20.1-fabric"
+  },
+  {
+    "minecraft": "1.20.1",
+    "loader": "forge",
+    "module": "shared-world:1.20.1-forge"
+  },
+  {
+    "minecraft": "1.21.1",
+    "loader": "fabric",
+    "module": "shared-world:1.21.1-fabric"
+  },
+  {
+    "minecraft": "1.21.1",
+    "loader": "neoforge",
+    "module": "shared-world:1.21.1-neoforge"
+  },
+  {
+    "minecraft": "1.21.11",
+    "loader": "fabric",
+    "module": "shared-world:1.21.11-fabric"
+  },
+  {
+    "minecraft": "1.21.11",
+    "loader": "neoforge",
+    "module": "shared-world:1.21.11-neoforge"
+  },
+  {
+    "minecraft": "26.4.1",
+    "loader": "fabric",
+    "module": "shared-world:26.4.1-fabric"
+  },
+  {
+    "minecraft": "26.4.1",
+    "loader": "neoforge",
+    "module": "shared-world:26.4.1-neoforge"
+  }
+]

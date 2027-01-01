@@ -1,0 +1,30 @@
+modLoader="javafml"
+loaderVersion="[1,)"
+license="${license}"
+
+[[mods]]
+modId="${id}"
+version="${version}"
+displayName="${name}"
+# Read by Forge's update checker, which badges the Mods button, when
+# the game starts. GitHub answers with the file from the newest full
+# release. Pre-releases don't count, so until there is a full release this is
+# a 404, which the loader writes to the log without showing the player anything.
+updateJSONURL="https://github.com/Jaiko657/mc-shared-world/releases/latest/download/updates.json"
+description='''
+Single-writer Minecraft world sync. Mark a single-player world as shared; the configured sync server becomes the authority and grants a play lease. On Save and Quit, the new version is uploaded and committed before the lease is released.
+'''
+
+[[dependencies.${id}]]
+    modId="forge"
+    mandatory=true
+    versionRange="${loader_range}"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.${id}]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="${minecraft_range}"
+    ordering="NONE"
+    side="BOTH"

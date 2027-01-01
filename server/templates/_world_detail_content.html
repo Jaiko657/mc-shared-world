@@ -1,0 +1,467 @@
+{# Content fragment for the world-detail page. #}
+{# #}
+{# Lives inside <div id="world-detail-content"> which is the htmx swap   #}
+{# target for every form on this page. Action endpoints re-render this   #}
+{# template and return it; the swap replaces the existing content. The   #}
+{# whole detail page re-renders on any action — cheaper than per-region  #}
+{# OOB swaps and keeps the source of truth in one place. Trade-off:      #}
+{# scroll position resets on actions. Acceptable for an admin UI.        #}
+{# #}
+{# Decide live-poll cadence based on world state. LEASED worlds change   #}
+{# meaningfully every second (lease countdown); idle worlds barely ever  #}
+{# change. Keeps the Pi quiet when nothing is happening.                 #}
+{% if world.state in ('LEASED', 'UPLOADING', 'COMMITTING') %}
+  {% set poll_seconds = 5 %}
+{% elif world.state == 'DIRTY' %}
+  {% set poll_seconds = 30 %}
+{% else %}
+  {% set poll_seconds = 60 %}
+{% endif %}
+<div id="world-detail-content"
+     hx-get="{{ url_for('admin_partial_world_detail_content', world_id=world.world_id) }}"
+     hx-trigger="every {{ poll_seconds }}s"
+     hx-swap="outerHTML">
+<p><a href="{{ url_for('admin_dashboard') }}">&larr; Dashboard</a></p>
+<h1>{{ world.display_name }}</h1>
+<p class="muted small mono">{{ world.world_id }}</p>
+
+<section class="kv">
+  <div><span class="kv-k">State</span><span class="kv-v"><span class="state state-{{ world.state }}">{{ world.state }}</span></span></div>
+  <div><span class="kv-k">Current version</span><span class="kv-v">v{{ world.current_version }}</span></div>
+  <div><span class="kv-k">Manifest hash</span><span class="kv-v mono small">{{ world.current_manifest_hash or '—' }}</span></div>
+  {% if needs %}
+    <div><span class="kv-k">Players need</span><span class="kv-v">Minecraft {{ needs.version or '?' }}{% if needs.mods %} with {{ needs.mods | join(', ') }}{% endif %}
+      <span class="muted small">(changes when the owner or an admin plays with other mods or another version)</span></span></div>
+  {% endif %}
+  <div><span class="kv-k">Mod needed</span><span class="kv-v">{% if world_api == 1 %}Any version{% else %}{{ api_mod }} or newer{% endif %}
+    {% if can_update %}<span class="muted small">(the owner can update this world when they open it with a newer mod)</span>{% endif %}</span></div>
+  <div><span class="kv-k">Created</span><span class="kv-v">{{ world.created_at | absolute_time }}</span></div>
+  <div><span class="kv-k">Updated</span><span class="kv-v">{{ world.updated_at | absolute_time }} ({{ world.updated_at | relative_time }})</span></div>
+  {% if world.state in ('LEASED', 'UPLOADING', 'COMMITTING') %}
+    <div><span class="kv-k">Lease holder</span><span class="kv-v">{{ world.lease_owner_display_name }} <code class="muted small">{{ world.lease_owner_account }}</code></span></div>
+    <div><span class="kv-k">Heartbeat / lease</span><span class="kv-v">{{ world.agreed_heartbeat_seconds or '?' }}s / {{ world.agreed_lease_seconds or '?' }}s</span></div>
+    <div><span class="kv-k">Lease expires</span><span class="kv-v">{{ world.lease_expires_at | absolute_time }} ({{ world.lease_expires_at | relative_time }})</span></div>
+  {% endif %}
+  {% if world.state == 'DIRTY' %}
+    <div><span class="kv-k">Recovery owner</span><span class="kv-v">{{ world.recovery_owner_display }} <code class="muted small">{{ world.recovery_owner_account }}</code></span></div>
+    <div><span class="kv-k">Dirty since</span><span class="kv-v">{{ world.recovery_started_at | absolute_time }} ({{ world.recovery_started_at | relative_time }})</span></div>
+    {% if world.dirty_expires_at %}
+      <div><span class="kv-k">Auto-clear at</span><span class="kv-v">{{ world.dirty_expires_at | absolute_time }} ({{ world.dirty_expires_at | relative_time }})</span></div>
+    {% endif %}
+  {% endif %}
+  <div><span class="kv-k">Autosave (checkpoint)</span><span class="kv-v">
+    {% if world.checkpoint_manifest_hash %}
+      {{ world.checkpoint_at | absolute_time }} ({{ world.checkpoint_at | relative_time }})
+      by <code class="muted small">{{ world.checkpoint_by or '?' }}</code>
+    {% else %}
+      <span class="muted">never — interval is set per-client</span>
+    {% endif %}
+  </span></div>
+  {% if world.checkpoint_manifest_hash %}
+    <div><span class="kv-k">Autosave manifest</span><span class="kv-v mono small">{{ world.checkpoint_manifest_hash }}</span></div>
+  {% endif %}
+</section>
+
+{# Every state-changing form on this page targets #world-detail-content. #}
+{# hx-swap="outerHTML" lets the response replace the whole content block #}
+{# (including the wrapper's hx-trigger), keeping auto-polling armed.     #}
+{% set hx_attrs = 'hx-target="#world-detail-content" hx-swap="outerHTML"' %}
+
+{% if world.state in ('LEASED', 'UPLOADING') %}
+  <section class="danger-box">
+    <h3>Admin: force-release lease</h3>
+    <p class="muted small">
+      Drops the world to <code>AVAILABLE</code> without waiting for the
+      lease to expire on its own. Use when a holder has clearly crashed
+      and you don't want to wait out their lease window. The holder's
+      local cache is unaffected — but their next save-and-quit will get
+      rejected at the commit step because their lease token no longer
+      matches anyone.
+    </p>
+    <form hx-post="{{ url_for('admin_force_release', world_id=world.world_id) }}"
+          hx-target="#world-detail-content" hx-swap="outerHTML"
+          hx-confirm="Force-release lease held by {{ world.lease_owner_display_name }}?">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="danger">Force-release lease</button>
+    </form>
+  </section>
+{% endif %}
+
+{% if world.state == 'DIRTY' %}
+  {% if world.checkpoint_manifest_hash %}
+    <section class="danger-box">
+      <h3>Admin: promote autosave to a commit</h3>
+      <p class="muted small">
+        The dirty owner left without a clean Save &amp; Quit, but the
+        client autosaved at
+        <strong>{{ world.checkpoint_at | absolute_time }}</strong>
+        ({{ world.checkpoint_at | relative_time }}).
+        Promoting publishes that autosave as
+        <strong>v{{ world.current_version + 1 }}</strong> and unlocks the
+        world for anyone to play. Anything the owner did between the
+        autosave and the disconnect is abandoned.
+      </p>
+      <form hx-post="{{ url_for('admin_promote_checkpoint', world_id=world.world_id) }}"
+            hx-target="#world-detail-content" hx-swap="outerHTML"
+            hx-confirm="Promote autosave to v{{ world.current_version + 1 }}? Post-autosave local changes from {{ world.recovery_owner_display or world.checkpoint_by }} will be lost.">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <button type="submit">Promote autosave to v{{ world.current_version + 1 }}</button>
+      </form>
+    </section>
+  {% endif %}
+  <section class="danger-box">
+    <h3>Admin: force clear recovery</h3>
+    <p class="muted small">
+      Drops the world to <code>AVAILABLE</code> without consulting the recovery owner
+      <em>and without keeping the autosave</em>.
+      The world reverts to v{{ world.current_version }} (the last clean commit).
+      Use only when both the owner's local changes and the autosave should be abandoned.
+    </p>
+    <form hx-post="{{ url_for('admin_clear_recovery', world_id=world.world_id) }}"
+          hx-target="#world-detail-content" hx-swap="outerHTML"
+          hx-confirm="Force-clear recovery for {{ world.display_name }}? Autosave will be discarded too.">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <button type="submit" class="danger">Clear recovery (abandon autosave)</button>
+    </form>
+  </section>
+{% endif %}
+
+<h2>Access ({{ acl | length }})</h2>
+<p class="muted small">
+  Users granted access here can Play, lease, and commit this world.
+  Everyone else gets a 403 from the API. Admins bypass these checks.
+</p>
+{% if acl %}
+  <table class="data acl-table">
+    <thead><tr><th>User</th><th>Role</th><th>Mod</th><th>Granted</th><th>By</th><th></th></tr></thead>
+    <tbody>
+      {% for a in acl %}
+      <tr>
+        <td>
+          <strong>{{ a.display_name or a.user_id }}</strong>
+          <code class="muted small">{{ a.user_id }}</code>
+        </td>
+        <td>
+          <span class="state state-{{ 'LEASED' if a.role == 'owner' else 'AVAILABLE' }}">
+            {{ a.role }}
+          </span>
+        </td>
+        <td>{% if a.mod_api is none %}<span class="muted">not seen yet</span>{% elif a.mod_api < world_api %}needs updating{% elif a.mod_api < newest_world_api %}older{% else %}up to date{% endif %}</td>
+        <td>{{ a.granted_at | absolute_time if a.granted_at else '—' }}</td>
+        <td><code class="muted small">{{ a.granted_by or '—' }}</code></td>
+        <td>
+          {% if a.role != 'owner' %}
+            <form hx-post="{{ url_for('admin_acl_revoke', world_id=world.world_id) }}"
+                  hx-target="#world-detail-content" hx-swap="outerHTML"
+                  class="inline"
+                  hx-confirm="Revoke access for {{ a.display_name or a.user_id }}?">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="user_id" value="{{ a.user_id }}">
+              <button type="submit" class="button-small">Revoke</button>
+            </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p class="muted">No users have explicit access yet (admins can still play).</p>
+{% endif %}
+
+{% if grantable_users %}
+<section class="acl-grant">
+  <h3>Grant access</h3>
+  <form hx-post="{{ url_for('admin_acl_grant', world_id=world.world_id) }}"
+        hx-target="#world-detail-content" hx-swap="outerHTML">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>
+      User
+      <select name="user_id" required>
+        <option value="">— pick a user —</option>
+        {% for u in grantable_users %}
+          <option value="{{ u.user_id }}">{{ u.display_name or u.user_id }} ({{ u.user_id }})</option>
+        {% endfor %}
+      </select>
+    </label>
+    <button type="submit">Grant player access</button>
+  </form>
+</section>
+{% endif %}
+
+<h2>Invites</h2>
+<p class="muted small">
+  Generate a single-use 5-digit code that adds the holder as a
+  <code>player</code> on this world. Codes expire 5 minutes after
+  generation. Issuing a new code invalidates any previously pending one
+  for this world.
+</p>
+
+{% if fresh_invite %}
+  <section class="fresh-invite">
+    <h3>New invite code</h3>
+    <p class="muted small">Copy this now — the code is shown only once.</p>
+    <div class="invite-code-big mono">{{ fresh_invite.code }}</div>
+    <p class="muted small">
+      Expires {{ fresh_invite.expires_at | absolute_time }}
+      ({{ fresh_invite.expires_at | relative_time }}).
+    </p>
+  </section>
+{% endif %}
+
+{% if pending_invites %}
+  <table class="data">
+    <thead>
+      <tr><th>Created</th><th>By</th><th>Expires</th><th></th></tr>
+    </thead>
+    <tbody>
+      {% for inv in pending_invites %}
+      <tr>
+        <td>{{ inv.created_at | absolute_time }}
+            <span class="muted small">({{ inv.created_at | relative_time }})</span></td>
+        <td>
+          {% if inv.created_by_display %}
+            {{ inv.created_by_display }}
+            <code class="muted small">{{ inv.created_by }}</code>
+          {% else %}
+            <code class="muted small">{{ inv.created_by }}</code>
+          {% endif %}
+        </td>
+        <td>
+          {{ inv.expires_at | absolute_time }}
+          <span class="muted small">
+            ({{ (inv.expires_at - server_now) }}s left)
+          </span>
+        </td>
+        <td>
+          <form hx-post="{{ url_for('admin_invite_revoke', world_id=world.world_id) }}"
+                hx-target="#world-detail-content" hx-swap="outerHTML"
+                class="inline"
+                hx-confirm="Revoke this pending invite? Anyone who already has the code can no longer redeem it.">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <input type="hidden" name="code_hash" value="{{ inv.code_hash }}">
+            <button type="submit" class="button-small">Revoke</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+{% else %}
+  <p class="muted">No pending invites.</p>
+{% endif %}
+
+<form hx-post="{{ url_for('admin_invite_create', world_id=world.world_id) }}"
+      hx-target="#world-detail-content" hx-swap="outerHTML"
+      class="acl-grant">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+  <button type="submit">Generate new invite code</button>
+</form>
+
+{% if recent_redeemed %}
+  <details>
+    <summary>Recent redemptions ({{ recent_redeemed | length }})</summary>
+    <table class="data">
+      <thead><tr><th>Redeemed</th><th>By</th><th>From inviter</th></tr></thead>
+      <tbody>
+        {% for r in recent_redeemed %}
+        <tr>
+          <td>{{ r.redeemed_at | absolute_time }}
+              <span class="muted small">({{ r.redeemed_at | relative_time }})</span></td>
+          <td>
+            {% if r.redeemed_by_display %}
+              {{ r.redeemed_by_display }}
+              <code class="muted small">{{ r.redeemed_by }}</code>
+            {% else %}
+              <code class="muted small">{{ r.redeemed_by }}</code>
+            {% endif %}
+          </td>
+          <td>
+            {% if r.created_by_display %}
+              {{ r.created_by_display }}
+              <code class="muted small">{{ r.created_by }}</code>
+            {% else %}
+              <code class="muted small">{{ r.created_by }}</code>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </details>
+{% endif %}
+
+<h2>Versions ({{ versions | length }})</h2>
+{% if not versions %}
+  <p class="muted">No committed versions yet.</p>
+{% else %}
+  <table class="data">
+    <thead>
+      <tr>
+        <th>Version</th>
+        <th>Created by</th>
+        <th>When</th>
+        <th title="Logical size — sum of all objects this version references.">Total</th>
+        <th title="Bytes new to this version: objects not referenced by any earlier version of this world.">Delta</th>
+        <th title="Distinct objects this version references / how many of those were new at commit time.">Objects</th>
+        <th>Manifest</th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for v in versions %}
+      <tr{% if v.pinned %} class="version-pinned"{% endif %}>
+        <td>
+          v{{ v.version }}
+          {% if v.version == world.current_version %}
+            <span class="state state-AVAILABLE" style="margin-left:6px;">current</span>
+          {% endif %}
+          {% if v.pinned %}
+            <span class="state state-LEASED" style="margin-left:6px;" title="Exempt from retention pruning">pinned</span>
+          {% endif %}
+        </td>
+        <td>{{ v.created_by }}</td>
+        <td>{{ v.created_at | absolute_time }} <span class="muted">({{ v.created_at | relative_time }})</span></td>
+        <td>{{ (v.total_size_bytes / 1024 / 1024) | round(2) }} MiB</td>
+        <td>
+          {% if v.new_bytes == 0 %}
+            <span class="muted">no change</span>
+          {% else %}
+            +{{ (v.new_bytes / 1024 / 1024) | round(2) }} MiB
+          {% endif %}
+        </td>
+        <td class="small">
+          {{ v.object_count }}
+          <span class="muted">({{ v.new_objects }} new)</span>
+        </td>
+        <td class="mono small">{{ v.manifest_hash[:16] }}…</td>
+        <td>
+          {% if v.pinned %}
+            <form hx-post="{{ url_for('admin_unpin_version', world_id=world.world_id, version=v.version) }}"
+                  hx-target="#world-detail-content" hx-swap="outerHTML" class="inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" class="button-small">Unpin</button>
+            </form>
+          {% else %}
+            <form hx-post="{{ url_for('admin_pin_version', world_id=world.world_id, version=v.version) }}"
+                  hx-target="#world-detail-content" hx-swap="outerHTML" class="inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <button type="submit" class="button-small" title="Exempt this version from retention pruning">Pin</button>
+            </form>
+          {% endif %}
+          {% if v.version != world.current_version and world.state == 'AVAILABLE' %}
+            <form hx-post="{{ url_for('admin_rollback', world_id=world.world_id) }}"
+                  hx-target="#world-detail-content" hx-swap="outerHTML" class="inline"
+                  hx-confirm="Roll back to v{{ v.version }}? A new version (v{{ world.current_version + 1 }}) will be published pointing at v{{ v.version }}'s content.">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="target_version" value="{{ v.version }}">
+              <button type="submit" class="button-small">Roll back to this</button>
+            </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="muted small">
+    Rollback never deletes the version you're rolling back from — it publishes a copy as a new version, so the in-between history stays auditable.
+    {% if world.state != 'AVAILABLE' %}World must be <code>AVAILABLE</code> to roll back; force-release first if needed.{% endif %}
+  </p>
+{% endif %}
+
+<h2>Sessions ({{ sessions | length }})</h2>
+{% if not sessions %}
+  <p class="muted">No play sessions have been recorded for this world yet.</p>
+{% else %}
+  <div class="sessions">
+    {% for s in sessions %}
+      {% set is_open = s.ended_at is none or s.end_type == 'orphaned' %}
+      <div class="session{% if is_open %} session-open{% endif %}">
+        <div class="session-head">
+          <span class="session-actor"><code>{{ s.actor }}</code></span>
+          <span class="session-when">
+            {{ s.started_at | absolute_time }}
+            {% if s.ended_at %}
+              → {{ s.ended_at | absolute_time }}
+              <span class="muted small">({{ (s.ended_at - s.started_at) | int }}s)</span>
+            {% else %}
+              → <em>still active</em>
+            {% endif %}
+          </span>
+          <span class="session-tag session-tag-{{ s.end_type or 'open' }}">
+            {% if s.end_type == 'commit' %}committed v{{ s.end_detail.version }}
+            {% elif s.end_type == 'lease_released_explicit' %}released (no commit)
+            {% elif s.end_type == 'lease_expired_to_dirty' %}went DIRTY
+            {% elif s.end_type == 'lease_force_released_by_admin' %}force-released by admin
+            {% elif s.end_type == 'orphaned' %}cut off (no clean end)
+            {% else %}playing
+            {% endif %}
+          </span>
+          {% if s.recovery %}
+            <span class="session-tag session-tag-recovery">recovery</span>
+          {% endif %}
+          {% if s.started_base_version is not none %}
+            <span class="muted small">from v{{ s.started_base_version }}</span>
+          {% endif %}
+        </div>
+        {% if s.inner %}
+          <ul class="session-inner">
+            {% for i in s.inner %}
+              <li>
+                <span class="session-inner-when">{{ i.at | absolute_time }}</span>
+                {% if i.type == 'checkpoint' %}
+                  <span class="session-inner-type">autosave</span>
+                  <code class="muted small">manifest {{ (i.detail.manifest_hash or '')[:16] }}…</code>
+                {% else %}
+                  <span class="session-inner-type">{{ i.type }}</span>
+                {% endif %}
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          <p class="muted small session-empty">No autosaves in this session.</p>
+        {% endif %}
+      </div>
+    {% endfor %}
+  </div>
+{% endif %}
+
+<details class="raw-events">
+  <summary>Raw audit log ({{ events | length }} events)</summary>
+  <table class="data">
+    <thead><tr><th>When</th><th>Type</th><th>Actor</th><th>Detail</th></tr></thead>
+    <tbody>
+      {% for e in events | reverse %}
+      <tr>
+        <td>{{ e.created_at | absolute_time }}<br><span class="muted small">{{ e.created_at | relative_time }}</span></td>
+        <td><code>{{ e.event_type }}</code></td>
+        <td>{{ e.actor_user_id or '—' }}</td>
+        <td class="mono small">{{ e.detail_json or '' }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</details>
+
+<h2>Danger zone</h2>
+<section class="danger-box">
+  <h3>Delete this world</h3>
+  <p class="muted small">
+    Removes the world row and every committed version. Objects and
+    manifests stay on disk and become orphans — run object GC from the
+    dashboard to reclaim that space. Audit events are preserved as a
+    historical record. <b>This cannot be undone.</b>
+    Type the world's display name exactly to confirm:
+  </p>
+  <form hx-post="{{ url_for('admin_delete_world', world_id=world.world_id) }}"
+        hx-target="#world-detail-content" hx-swap="outerHTML"
+        hx-confirm="PERMANENTLY delete world &quot;{{ world.display_name }}&quot; and all its versions?">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <label>
+      Type "{{ world.display_name }}" to confirm
+      <input type="text" name="confirm_name" required autocomplete="off">
+    </label>
+    <button type="submit" class="danger">Delete world</button>
+  </form>
+</section>
+</div>

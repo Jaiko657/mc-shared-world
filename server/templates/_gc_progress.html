@@ -1,0 +1,29 @@
+{# htmx fragment: GC sweep progress. Always polls every 2s — when GC #}
+{# is idle the inner body is empty (the outer div stays armed so the #}
+{# bar appears within ~2s of a sweep starting). Swap target preserves #}
+{# its hx-* attrs across ticks via outerHTML. #}
+<div id="gc-progress"
+     hx-get="{{ url_for('admin_partial_gc_progress') }}"
+     hx-trigger="every 2s"
+     hx-swap="outerHTML">
+{% if gc.state == 'running' %}
+  {% set pct = (100 * gc.done / gc.total) if gc.total else 0 %}
+  {% if pct > 100 %}{% set pct = 100 %}{% endif %}
+  <div class="gc-progress" style="display:block">
+    <div class="gc-progress-row">
+      <span class="gc-progress-label">GC sweep</span>
+      <span class="gc-progress-phase">{{ gc.phase or '' }}</span>
+      <span class="gc-progress-counts">
+        <span>{{ '{:,}'.format(gc.done or 0) }}</span> /
+        <span>{{ '{:,}'.format(gc.total or 0) }}</span>
+      </span>
+      <span class="gc-progress-freed muted small">
+        freed <span>{{ '%.1f' | format((gc.freed_bytes or 0) / 1048576) }}</span> MiB
+      </span>
+    </div>
+    <div class="gc-progress-bar"><div class="gc-progress-fill" style="width: {{ pct }}%"></div></div>
+  </div>
+{% elif gc.state == 'error' %}
+  <p class="small">The last GC stopped early, so nothing in use was deleted: {{ gc.error }}</p>
+{% endif %}
+</div>

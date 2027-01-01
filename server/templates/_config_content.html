@@ -1,0 +1,33 @@
+{# Config page content fragment. Read-only — no forms, no swap targets, #}
+{# but the dual-template pair lets the nav-shell work in phase 4. #}
+<div id="config-content">
+<h1>Server config</h1>
+<p class="muted small">
+  Read-only view of what the running server actually picked up. To change
+  any of these, set the matching <code>SHARED_WORLD_*</code> env var (see
+  <code>docs/tuning.md</code>) and restart the server.
+</p>
+
+<section class="kv">
+  <div><span class="kv-k">Auth mode</span><span class="kv-v">
+    {% if auth_required %}
+      <span class="state state-AVAILABLE">per-user bearer</span>
+    {% else %}
+      <span class="state state-DIRTY">dev mode (open)</span>
+    {% endif %}
+  </span></div>
+  <div><span class="kv-k">Server time</span><span class="kv-v">{{ server_time | absolute_time }}</span></div>
+  {% for k, v in config.items() %}
+    <div>
+      <span class="kv-k">{{ k }}</span>
+      <span class="kv-v mono small">{{ v }}</span>
+    </div>
+  {% endfor %}
+</section>
+
+<p class="muted small">
+  Need to change retention or upload limits? Edit the env vars in the
+  systemd unit (or your shell), then restart the service. Schema
+  migrations run automatically on startup.
+</p>
+</div>
