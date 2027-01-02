@@ -15,12 +15,14 @@ def names(changed):
 
 
 ALWAYS = ["scripts", "server package"]
-EVERYTHING = [*ALWAYS, "server", "sync library", "old mods", "mod"]
+RUST = ["Rust server", "mods with the Rust server"]
+EVERYTHING = [*ALWAYS, "server", *RUST, "sync library", "old mods", "mod"]
 
 
 @pytest.mark.parametrize("changed, expected", [
     (["README.md", "docs/deploy.md", "changes/a-bug.md"], ALWAYS),
-    (["server/sync_server.py"], [*ALWAYS, "server", "sync library", "old mods"]),
+    (["server/sync_server.py"], [*ALWAYS, "server", "Rust server", "sync library", "old mods"]),
+    (["server-rs/src/gc.rs"], [*ALWAYS, *RUST]),
     (["mod/shared-world/src/main/java/X.java"], [*ALWAYS, "mod"]),
     (["mod/shared-world-core/src/main/java/X.java"], [*ALWAYS, "sync library", "mod"]),
     (["mod/gradle.properties"], [*ALWAYS, "sync library", "mod"]),

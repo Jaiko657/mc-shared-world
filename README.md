@@ -34,6 +34,9 @@ server/
   static/style.css            Dark-mode admin styling.
   tests/                      Pytest suite (50+ tests).
 
+server-rs/                    The same server in Rust, for small machines such as
+                              a Pi Zero W. See server-rs/README.md.
+
 docs/
   deploy.md                   Step-by-step Pi production deployment runbook.
   releasing.md                How to cut a release, and Minecraft version support.

@@ -109,8 +109,9 @@ struct Hashes {
 
 fn read_hashes(req: &mut Req, most: usize) -> Result<Vec<Hash>> {
     let raw = req.body.read_all(16 * 1024 * 1024)?;
-    let wanted: Hashes = serde_json::from_slice(&raw).map_err(|e| Fail::Http(400, format!("hashes not valid: {e}")))?;
-    let hashes = wanted.hashes.unwrap_or_default();
+    let wanted: Option<Hashes> =
+        serde_json::from_slice(&raw).map_err(|e| Fail::Http(400, format!("hashes not valid: {e}")))?;
+    let hashes = wanted.and_then(|w| w.hashes).unwrap_or_default();
     if hashes.len() > most {
         return abort(413, format!("too many hashes in one batch (max {most})"));
     }

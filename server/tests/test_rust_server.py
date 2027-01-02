@@ -8,6 +8,7 @@ import http.client
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 from pathlib import Path
 
@@ -85,6 +86,38 @@ def test_either_server_can_take_over_the_data(tmp_path, monkeypatch):
         assert damage(server, copy) == []
         assert servers[1 - i]._cli_restore(argparse.Namespace(source=str(copy), force=True)) == 0
         assert damage(server) == []
+
+
+ADDED_SINCE = {
+    "worlds": ["lease_unconfirmed", "lease_requested_at", "recovery_owner_account", "recovery_owner_display",
+               "recovery_started_at", "dirty_max_seconds", "dirty_expires_at", "checkpoint_manifest_hash",
+               "checkpoint_at", "checkpoint_by", "mod_set_hash", "mod_set_json", "lease_needs_json"],
+    "users": ["last_used_at", "mod_api"],
+    "world_versions": ["pinned", "needs_json"],
+}
+
+
+@pytest.mark.parametrize("old", [False, True], ids=["new", "from an old version"])
+def test_it_makes_the_same_database(tmp_path, monkeypatch, old):
+    found = []
+    for name, program in (("python", PYTHON), ("rust", [BINARY])):
+        data = tmp_path / name
+        monkeypatch.setenv("SHARED_WORLD_DATA", str(data))
+        server = RustServer(data, program)
+        server.start()
+        if old:
+            server.stop()
+            with contextlib.closing(sqlite3.connect(server._database, isolation_level=None)) as db:
+                for table, columns in ADDED_SINCE.items():
+                    for column in columns:
+                        db.execute(f"ALTER TABLE {table} DROP COLUMN {column}")
+                db.execute("CREATE TABLE manifest_objects (a)")
+            server.start()
+        server.stop()
+        with contextlib.closing(sqlite3.connect(server._database)) as db:
+            tables = db.execute("SELECT type, name, tbl_name FROM sqlite_master ORDER BY 1, 2").fetchall()
+            found.append((tables, {t[1]: db.execute(f"PRAGMA table_info({t[1]})").fetchall() for t in tables}))
+    assert found[1] == found[0]
 
 
 # ----- disk full, crashes and power cuts -----

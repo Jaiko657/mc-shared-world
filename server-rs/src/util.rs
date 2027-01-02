@@ -58,13 +58,10 @@ impl Hash {
                 _ => None,
             }
         }
-        let text = text.as_bytes();
-        if text.len() != 64 {
-            return None;
-        }
+        let text: &[u8; 64] = text.as_bytes().try_into().ok()?;
         let mut out = [0; 32];
-        for (byte, pair) in out.iter_mut().zip(text.chunks_exact(2)) {
-            *byte = digit(pair[0])? << 4 | digit(pair[1])?;
+        for (i, byte) in out.iter_mut().enumerate() {
+            *byte = digit(text[2 * i])? << 4 | digit(text[2 * i + 1])?;
         }
         Some(Hash(out))
     }

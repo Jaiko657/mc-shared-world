@@ -52,6 +52,15 @@ python -m pytest scripts/tests -q
 cd mod && ./gradlew :shared-world-core:test
 ```
 
+There are two servers, in `server/` and `server-rs/`, and either can be used
+with the same data. So a change to what the server does goes into both, and the
+Python server's tests run against both. See
+[server-rs/README.md](server-rs/README.md):
+
+```bash
+python scripts/rust_checks.py server
+```
+
 CI also runs older releases of the mod against the server, so that an update
 of the server never locks players out. See "Keeping old mods working" in
 [docs/releasing.md](docs/releasing.md).

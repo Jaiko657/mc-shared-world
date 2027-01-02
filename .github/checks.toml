@@ -26,6 +26,17 @@ paths = ["server/*"]
 folder = "server"
 run = ["{python} -m pytest tests -q"]
 
+# The Rust server must do what the Python one does, so changes to either count.
+[[check]]
+name = "Rust server"
+paths = ["server/*", "server-rs/*", "scripts/rust_checks.py"]
+run = ["{python} scripts/rust_checks.py server"]
+
+[[check]]
+name = "mods with the Rust server"
+paths = ["server-rs/*", "scripts/rust-server.sh"]
+run = ["{python} scripts/rust_checks.py library"]
+
 # Its tests play against the real server, so they also cover changes there.
 [[check]]
 name = "sync library"

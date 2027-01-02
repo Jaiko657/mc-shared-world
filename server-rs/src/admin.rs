@@ -91,7 +91,7 @@ pub fn waiting_messages(req: &Req) -> Vec<Vec<String>> {
 
 pub fn login(app: &App, req: &mut Req) -> Result<Resp> {
     if req.cookie(AUTH_COOKIE).and_then(|c| verify(app, c)).is_some() {
-        return Ok(Resp::redirect("/admin"));
+        return Ok(Resp::redirect("/admin/"));
     }
     pages::render(req, "login.html", context! { next_url => req.query("next").unwrap_or("") })
 }
@@ -113,7 +113,7 @@ pub fn login_submit(app: &App, req: &mut Req) -> Result<Resp> {
         ));
     }
     // Only pages of the dashboard, or a link could send an admin anywhere.
-    let to = if next.starts_with("/admin") { &next } else { "/admin" };
+    let to = if next.starts_with("/admin") { &next } else { "/admin/" };
     let secure = if req.header("x-forwarded-proto") == Some("https") { "; Secure" } else { "" };
     let resp = Resp::redirect(to)
         .with(
@@ -331,7 +331,7 @@ pub fn gc(app: &App, req: &mut Req) -> Result<Resp> {
     Ok(if req.is_htmx() {
         toast(Resp::empty(204), "ok", message)
     } else {
-        with_message(Resp::redirect("/admin"), "ok", message)
+        with_message(Resp::redirect("/admin/"), "ok", message)
     })
 }
 
@@ -764,7 +764,7 @@ pub fn delete_world(app: &App, req: &mut Req) -> Result<Resp> {
         Err(refusal) => return done(app, req, "error", refusal),
     };
     app.clean_up_later(format!("deleting {}", req.args[0]));
-    let resp = if req.is_htmx() { Resp::empty(200).with("hx-redirect", "/admin") } else { Resp::redirect("/admin") };
+    let resp = if req.is_htmx() { Resp::empty(200).with("hx-redirect", "/admin/") } else { Resp::redirect("/admin/") };
     Ok(with_message(resp, "ok", &format!("Deleted world '{name}' and all its versions.")))
 }
 

@@ -93,7 +93,7 @@ fn thousands(n: i64) -> String {
     let digits = n.unsigned_abs().to_string();
     let mut out = String::new();
     for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i) % 3 == 0 {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
             out.push(',');
         }
         out.push(c);
@@ -185,6 +185,6 @@ mod tests {
             "/admin/worlds/a%20b/versions/3/pin"
         );
         assert_eq!(html("{{ url_for('admin_events', page=2, system=none) }}"), "/admin/events?page=2");
-        assert_eq!(html("{{ url_for('admin_dashboard') }}"), "/admin");
+        assert_eq!(html("{{ url_for('admin_dashboard') }}"), "/admin/");
     }
 }

@@ -25,7 +25,7 @@ import time
 import types
 from http.cookies import SimpleCookie
 from pathlib import Path
-from urllib.parse import urlencode, urljoin, urlsplit
+from urllib.parse import quote, urlencode, urljoin, urlsplit
 
 import pytest
 from werkzeug.datastructures import Headers
@@ -156,6 +156,7 @@ class RustServer:
         self._database = data / "shared_world.sqlite"
         self._settings = {}
         self._run_with = []
+        self._as_user = {}
         self._process = self._python = None
         self._connections = []
 
@@ -183,13 +184,13 @@ class RustServer:
             now = self.now_seconds()
             if now != self._set_clock:
                 self._set_clock = now
-                assert self._send("POST", "/_test/clock", str(now).encode()).status_code == 200
+                assert self._send("POST", "/_test/clock", str(now).encode(), self._as_user).status_code == 200
         return self._send(method, path, data, headers)
 
     def _send(self, method, path, data=None, headers=()) -> Response:
         connection = http.client.HTTPConnection("127.0.0.1", self._port, timeout=60)
         try:
-            connection.request(method, path, body=data, headers=dict(headers))
+            connection.request(method, quote(path, safe="/?=&%"), body=data, headers=dict(headers))
             r = connection.getresponse()
             return Response(r.status, r.getheaders(), r.read())
         finally:
