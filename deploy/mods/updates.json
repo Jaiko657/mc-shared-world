@@ -2,14 +2,14 @@
   "_comment": "What Forge and NeoForge read to tell players about an update. Every GitHub release carries a copy, and the mod reads the one on the newest full release. 'homepage' opens when a player clicks the notification. Format: https://docs.neoforged.net/docs/misc/updatechecker/",
   "homepage": "https://github.com/Jaiko657/mc-shared-world/releases/latest",
   "promos": {
-    "1.21.1-recommended": "2.0.0",
-    "1.21.1-latest": "2.0.0",
-    "1.20.1-recommended": "2.0.0",
-    "1.20.1-latest": "2.0.0",
-    "1.21.11-recommended": "2.0.0",
-    "1.21.11-latest": "2.0.0",
-    "26.4.1-recommended": "2.0.0",
-    "26.4.1-latest": "2.0.0"
+    "1.21.1-recommended": "2.1.0",
+    "1.21.1-latest": "2.1.0",
+    "1.20.1-recommended": "2.1.0",
+    "1.20.1-latest": "2.1.0",
+    "1.21.11-recommended": "2.1.0",
+    "1.21.11-latest": "2.1.0",
+    "26.4.1-recommended": "2.1.0",
+    "26.4.1-latest": "2.1.0"
   },
   "1.21.1": {
     "1.1.0": "Chunk-aware saving. Initial public release.",
@@ -21,16 +21,20 @@
     "1.1.13": "Fixes joining a shared world as a new player, and the Play button staying greyed out after an automatic update. Also fixes a bug where saving after downloading a friend's changes could put an older copy of their builds back, so everyone who plays should update. The mod and the server now share one version number.",
     "1.1.14": "Sharing a large world no longer fails after three minutes, and server cleanup no longer deletes autosaves. The mod now checks a shared world's Minecraft version before opening it, so nobody upgrades it for everyone by accident.",
     "1.2.0": "The mod now also runs on Fabric for Minecraft 1.21.1, and on Fabric and Forge for Minecraft 1.20.1. There is a new Settings button on the Shared Worlds screen.",
-    "2.0.0": "Shared worlds are now protected from being opened without the mods they need, and saving and downloading cope with bad connections. The mod also runs on Minecraft 1.21.11 and 26.4.1. Everyone who shares a world needs this version."
+    "2.0.0": "Shared worlds are now protected from being opened without the mods they need, and saving and downloading cope with bad connections. The mod also runs on Minecraft 1.21.11 and 26.4.1. Everyone who shares a world needs this version.",
+    "2.1.0": "Saving uploads much less, above all in worlds with many machines or mobs. The server can now be updated without locking out friends who have an older mod: a world's owner decides when everyone needs the new one."
   },
   "1.20.1": {
     "1.2.0": "The mod now also runs on Fabric for Minecraft 1.21.1, and on Fabric and Forge for Minecraft 1.20.1. There is a new Settings button on the Shared Worlds screen.",
-    "2.0.0": "Shared worlds are now protected from being opened without the mods they need, and saving and downloading cope with bad connections. The mod also runs on Minecraft 1.21.11 and 26.4.1. Everyone who shares a world needs this version."
+    "2.0.0": "Shared worlds are now protected from being opened without the mods they need, and saving and downloading cope with bad connections. The mod also runs on Minecraft 1.21.11 and 26.4.1. Everyone who shares a world needs this version.",
+    "2.1.0": "Saving uploads much less, above all in worlds with many machines or mobs. The server can now be updated without locking out friends who have an older mod: a world's owner decides when everyone needs the new one."
   },
   "1.21.11": {
-    "2.0.0": "Shared worlds are now protected from being opened without the mods they need, and saving and downloading cope with bad connections. The mod also runs on Minecraft 1.21.11 and 26.4.1. Everyone who shares a world needs this version."
+    "2.0.0": "Shared worlds are now protected from being opened without the mods they need, and saving and downloading cope with bad connections. The mod also runs on Minecraft 1.21.11 and 26.4.1. Everyone who shares a world needs this version.",
+    "2.1.0": "Saving uploads much less, above all in worlds with many machines or mobs. The server can now be updated without locking out friends who have an older mod: a world's owner decides when everyone needs the new one."
   },
   "26.4.1": {
-    "2.0.0": "Shared worlds are now protected from being opened without the mods they need, and saving and downloading cope with bad connections. The mod also runs on Minecraft 1.21.11 and 26.4.1. Everyone who shares a world needs this version."
+    "2.0.0": "Shared worlds are now protected from being opened without the mods they need, and saving and downloading cope with bad connections. The mod also runs on Minecraft 1.21.11 and 26.4.1. Everyone who shares a world needs this version.",
+    "2.1.0": "Saving uploads much less, above all in worlds with many machines or mobs. The server can now be updated without locking out friends who have an older mod: a world's owner decides when everyone needs the new one."
   }
 }
