@@ -71,7 +71,7 @@ import tuning
 # Server release version. Bumped manually on each release; surfaced in
 # /api/health and in the dashboard footer so 'what version is the Pi
 # running?' is one curl / one page-load away.
-SERVER_VERSION = "2.0.0"
+SERVER_VERSION = "2.1.0"
 
 DATA_DIR = Path(os.environ.get("SHARED_WORLD_DATA", "./dev-data")).resolve()
 DB_PATH = DATA_DIR / "shared_world.sqlite"

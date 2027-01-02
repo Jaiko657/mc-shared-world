@@ -265,6 +265,41 @@ manifest-insert work disappears.
 
 ---
 
+## v2.1.0 — 2027-01-02
+
+Saving uploads much less, above all in worlds with many machines or mobs. The
+server can now be updated without locking out friends who have an older mod: a
+world's owner decides when everyone needs the new one.
+
+### Added
+
+- You can update the server without locking anyone out. Friends with an older
+  mod keep playing a world until its owner chooses to update it.
+- When a world can be updated, its owner is asked before playing, and sees who
+  would have to update their mod. Choosing **Not now, just play** changes
+  nothing. Restoring an older save on the dashboard undoes an update.
+- A player whose mod is too old for a world is told which version to install.
+- The dashboard shows which mod a world needs and who still has to update.
+
+### Changed
+
+- Deploying to your own Pi no longer assumes one person's server. `deploy.ps1`
+  reads the address from `.claude/deploy.psd1`, and `sw-update.sh` needs
+  `SHARED_WORLD_HOSTNAME` in `/etc/default/caddy`. See `docs/deploy.md`.
+- The mod and the server are now under the MIT licence.
+- Saves upload much less. Mobs, dropped items and villager sites are now sent
+  by chunk, as blocks already were, instead of as whole files.
+- Saves no longer send the list of every chunk in the world each time, only
+  what changed in it. This needs the new server as well, and the new
+  `deploy/Caddyfile` if you use it. The first save after
+  starting the game still sends the full list, unless the world was just
+  downloaded.
+- Saving a world with a new mod no longer stops friends with mod 1.2.0 from
+  playing it. Worlds that version 2.0.0 had closed to them open again. Until
+  the owner updates the world, those friends aren't checked for missing mods.
+
+---
+
 ## v2.0.0 — 2027-01-01
 
 Shared worlds are now protected from being opened without the mods they need,
