@@ -1,0 +1,36 @@
+[package]
+name = "shared-world-server"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+license = "MIT"
+publish = false
+description = "The Shared World sync server, in Rust, for machines as small as a Pi Zero W"
+
+[features]
+# Lets a test set the clock and run cleanup over HTTP. Never in a released build.
+test-hooks = []
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+flate2 = "1"
+form_urlencoded = "1"
+http-body-util = "0.1"
+hyper = { version = "1", features = ["http1", "server"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+minijinja = { version = "3", default-features = false, features = ["builtins", "serde", "macros", "multi_template", "debug", "preserve_order"] }
+ring = "0.17"
+rusqlite = { version = "0.44", features = ["bundled", "backup"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value", "preserve_order"] }
+tokio = { version = "1", default-features = false, features = ["rt", "net", "time", "sync"] }
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[profile.release]
+opt-level = 3
+lto = "fat"
+codegen-units = 1
+panic = "unwind"
+strip = true

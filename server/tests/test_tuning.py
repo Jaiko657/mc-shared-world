@@ -19,6 +19,7 @@ import pytest
 SERVER_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(SERVER_DIR))
 import tuning  # noqa: E402
+from rust_server import COMMAND  # noqa: E402
 
 OLD = 7 * 24 * 3600
 
@@ -164,14 +165,14 @@ def test_startup_drops_files_cut_short_by_a_power_cut(client, server):
 
 @pytest.fixture
 def live(tmp_path):
-    """`sync_server.py serve` on an empty data folder, 8 threads."""
+    """`serve` on an empty data folder, 8 threads."""
     with socket.socket() as s:
         s.bind(("127.0.0.1", 0))
         port = s.getsockname()[1]
     env = {**os.environ, "SHARED_WORLD_DATA": str(tmp_path / "data"),
            "SHARED_WORLD_PROFILE": "standard", "SHARED_WORLD_GC_SAFETY_SECONDS": "3600"}
     proc = subprocess.Popen(
-        [sys.executable, "sync_server.py", "serve", "--port", str(port)],
+        [*COMMAND, "serve", "--port", str(port)],
         cwd=SERVER_DIR, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def call(path, body=None, headers=None):

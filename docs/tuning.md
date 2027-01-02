@@ -18,6 +18,10 @@ The admin dashboard's **Config** page shows the same settings.
 | Newer Pi, home PC or home server | `standard` | No |
 | Azure or another cloud machine with 1 GB or more | `standard` | No |
 
+On a small machine, the [Rust server](../server-rs/README.md) makes the biggest
+difference. It reads the same settings, but uses 16 threads for `small` and 32
+for `standard`, because one of its threads costs almost nothing.
+
 ## What the settings do
 
 Set these as environment variables for the server, then restart it. The ones

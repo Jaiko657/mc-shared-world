@@ -14,6 +14,8 @@ from pathlib import Path
 
 import pytest
 
+from rust_server import BINARY, RustServer
+
 
 @pytest.fixture
 def server(tmp_path, monkeypatch):
@@ -26,6 +28,12 @@ def server(tmp_path, monkeypatch):
     # test was racing on this.
     monkeypatch.setenv("SHARED_WORLD_AUTO_GC", "0")
     # Make sure the server module is loaded freshly with the temp env var.
+    if BINARY:
+        rust = RustServer(tmp_path)
+        monkeypatch.setitem(sys.modules, "sync_server", rust)
+        yield rust
+        rust.stop()
+        return
     sys.modules.pop("sync_server", None)
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     import sync_server  # noqa: E402

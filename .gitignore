@@ -45,6 +45,9 @@ server/.pytest_cache/
 server/.mypy_cache/
 server/.ruff_cache/
 
+# ---------- Rust ----------
+server-rs/target/
+
 # ---------- Sync server runtime data ----------
 # Local dev data and the production storage tree should never be committed.
 server/dev-data/

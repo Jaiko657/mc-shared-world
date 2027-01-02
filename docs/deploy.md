@@ -311,6 +311,14 @@ this app — without it, nginx will buffer multi-hundred-megabyte object
 uploads to /tmp before forwarding, defeating the streaming-write design
 and chewing through Pi disk.
 
+## The Rust server
+
+[server-rs](../server-rs/README.md) is a server that does the same with much
+less memory and processor time. It is one file, and works with everything on
+this page: the same data folder, commands, port and settings. Its README says
+how to switch a Pi to it, and back. `deploy.ps1` and `sw-update.sh` don't
+update it yet; they only update the Python server beside it.
+
 ## Backups
 
 Use the built-in CLI:
