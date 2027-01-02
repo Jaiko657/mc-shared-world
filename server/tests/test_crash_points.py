@@ -13,6 +13,7 @@ from pathlib import Path
 import pytest
 
 from interleave import Explorer, Player, damage
+from rust_server import COMMAND
 
 BUILD = {"region": b"a build", "level": b"level data"}
 
@@ -140,7 +141,7 @@ def test_saving_again_repairs_a_damaged_manifest(server):
 
 def test_gc_objects_command_refuses_while_the_server_runs(server, tmp_path):
     env = {**os.environ, "SHARED_WORLD_DATA": str(tmp_path)}
-    command = [sys.executable, server.__file__, "gc-objects"]
+    command = [*COMMAND, "gc-objects"]
 
     def run():
         return subprocess.run(command, env=env, capture_output=True, text=True, timeout=60)

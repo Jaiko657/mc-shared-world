@@ -8,6 +8,8 @@ import sqlite3
 
 import pytest
 
+from rust_server import BINARY
+
 
 def _no_space(*_args, **_kwargs):
     raise OSError(errno.ENOSPC, "No space left on device")
@@ -15,6 +17,8 @@ def _no_space(*_args, **_kwargs):
 
 @pytest.fixture
 def full_disk(server, monkeypatch):
+    if BINARY:
+        pytest.skip("test_rust_server.py fills a real disk")
     real_open = builtins.open
 
     def open_(path, mode="r", *args, **kwargs):
@@ -63,7 +67,7 @@ def test_unknown_token_is_not_mistaken_for_a_missing_invite(client, server):
 
 def test_database_side_files_outlive_requests(client, server, world):
     shm = server.DB_PATH.with_name(server.DB_PATH.name + "-shm")
-    assert not shm.exists()
+    assert BINARY or not shm.exists()
     held = server._hold_database_open()
     try:
         assert client.get(f"/api/worlds/{world}/status").status_code == 200
